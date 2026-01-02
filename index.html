@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>绒花图片点击区域</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #f0e6d2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .page-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+                
+        .image-container {
+            position: relative;
+            width: 640px;
+            height: 1030px;
+            overflow: hidden;
+        }
+        
+        #bg-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            z-index: 1;
+        }
+        
+        /* 音乐图标样式 */
+        #music-icon {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            width: 50px;
+            height: auto;
+            cursor: pointer;
+            z-index: 4; /* 确保在最上层 */
+            transition: transform 0.2s ease;
+            animation: fadeIn 2s ease forwards;
+            animation-delay: 1s;
+            opacity: 0;
+        }
+        
+        #music-icon:hover {
+            transform: scale(1.05);
+        }
+        
+        /* 淡入动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .click-area {
+            position: absolute;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: opacity 0.3s ease;
+            opacity: 0.6;
+            z-index: 2;
+        }
+        
+        .click-area:hover {
+            opacity: 0.8;
+        }
+        
+        .click-area.disabled {
+            cursor: not-allowed;
+            opacity: 0.3;
+        }
+        
+        .area1 {
+            top: 85%;
+            left: 10%;
+            width: 25%;
+            height: 10%;
+        }
+        
+        .area2 {
+            top: 58%;
+            left: 42%;
+            width: 38%;
+            height: 25%;
+        }
+        
+        .area3 {
+            top: 31%;
+            left: 44%;
+            width: 38%;
+            height: 25%;
+        }
+
+        #popup-image {
+            position: absolute;
+            z-index: 3;
+            display: none;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-wrapper">
+        <div class="image-container">
+            <img id="bg-image" src="xuanhua.jpg" alt="绒花背景图">
+            <!-- 添加音乐图标 -->
+            <img id="music-icon" src="music1.png" alt="音乐图标">
+            <img id="popup-image" src="guangquan.png" alt="点击显示的图片">
+            <div class="click-area area1 disabled" data-area="区域1"></div>
+            <div class="click-area area2" data-area="区域2"></div>
+            <div class="click-area area3" data-area="区域3"></div>
+        </div>
+    </div>
+
+    <script>
+        // ====================== 核心：音乐控制逻辑 ======================
+        // 1. 创建音频对象（复用缓存）
+        let audio = new Audio('music.mp3');
+        audio.loop = true;
+        audio.volume = 0.8;
+        
+        // 读取前一个页面传递的状态（无则默认暂停）
+        let audioState = JSON.parse(localStorage.getItem('audioState') || '{"isPlaying":false,"icon":"music1.png","currentTime":0}');
+        
+        // 2. DOM加载完成立即续播
+        document.addEventListener('DOMContentLoaded', function() {
+            // 恢复从前一个页面带来的进度
+            if (audioState.currentTime) {
+                audio.currentTime = audioState.currentTime;
+            }
+            // 自动续播（减少停顿）
+            if (audioState.isPlaying) {
+                setTimeout(() => {
+                    audio.play().catch(err => {
+                        // 浏览器禁止自动播放时，点击后直接切换
+                        console.log('需点击图标播放音乐');
+                    });
+                }, 0);
+            }
+            // 同步图标（和前一个页面保持一致）
+            const musicIcon = document.getElementById('music-icon');
+            if (musicIcon) {
+                musicIcon.src = audioState.icon;
+                musicIcon.style.animation = 'fadeIn 2s ease forwards';
+                musicIcon.style.animationDelay = '1s';
+            }
+        });
+
+        // 3. 点击一次即切换图标+控制音乐
+        const musicIcon = document.getElementById('music-icon');
+        if (musicIcon) {
+            musicIcon.addEventListener('click', function(e) {
+                e.stopPropagation();
+                
+                if (audio.paused) {
+                    // 暂停状态 → 播放 + 切换为music.png
+                    audio.play();
+                    this.src = 'music.png';
+                    audioState.isPlaying = true;
+                    console.log('播放音乐，图标切换为music.png，进度：', audio.currentTime.toFixed(2), '秒');
+                } else {
+                    // 播放状态 → 暂停 + 切换为music1.png
+                    audio.pause();
+                    this.src = 'music1.png';
+                    audioState.isPlaying = false;
+                    console.log('暂停音乐，图标切换为music1.png，进度：', audio.currentTime.toFixed(2), '秒');
+                }
+                
+                // 保存最新状态（供后续跳转/返回使用）
+                audioState.currentTime = audio.currentTime;
+                audioState.icon = this.src;
+                localStorage.setItem('audioState', JSON.stringify(audioState));
+            });
+        }
+
+        // 原有的页面逻辑
+        const clickAreas = document.querySelectorAll('.click-area');
+        const popupImage = document.getElementById('popup-image');
+        const area1 = document.querySelector('.area1');
+        let isArea2Or3Clicked = false;
+        
+        clickAreas.forEach(area => {
+            area.addEventListener('click', function() {
+                const areaName = this.getAttribute('data-area');
+                
+                if (areaName === '区域1') {
+                    if (!isArea2Or3Clicked) {
+                        return;
+                    }
+                    // 点击解锁后的区域1，跳转到新页面
+                    // 获取烫花图片名称
+                    const flowerImage = localStorage.getItem('flowerFinishedImage') || "zfz1.jpg";
+                    
+                    // 根据之前选择的区域类型传递对应的area参数
+                    // area2 → area=2（荷花），area3 → area=3（梅花）
+                    const selectedArea = localStorage.getItem('selectedAreaType') || "3";
+                    
+                    // 传递图片名称和选择的区域类型
+                    const targetUrl = `/绒花1/flower-8/index8.html?flower=${encodeURIComponent(flowerImage)}&area=${selectedArea}`;
+                    
+                    // 跳转前保存音乐状态
+                    if (musicIcon) {
+                        audioState.currentTime = audio.currentTime;
+                        audioState.isPlaying = !audio.paused;
+                        audioState.icon = musicIcon.src;
+                        localStorage.setItem('audioState', JSON.stringify(audioState));
+                    }
+                    
+                    console.log('跳转到:', targetUrl);
+                    window.location.href = targetUrl;
+                    
+                } else if (areaName === '区域2') {
+                    // 区域2点击（荷花区域 - 根据位置判断）
+                    isArea2Or3Clicked = true;
+                    area1.classList.remove('disabled');
+                    
+                    // 保存选择的区域类型到localStorage（荷花=2）
+                    localStorage.setItem('selectedAreaType', '2');
+                    console.log('✅ 选择了区域2（荷花）');
+                    
+                } else if (areaName === '区域3') {
+                    // 区域3点击（梅花区域 - 根据位置判断）
+                    isArea2Or3Clicked = true;
+                    area1.classList.remove('disabled');
+                    
+                    // 保存选择的区域类型到localStorage（梅花=3）
+                    localStorage.setItem('selectedAreaType', '3');
+                    console.log('✅ 选择了区域3（梅花）');
+                }
+        
+                // 原有的图片显示逻辑保持不变
+                popupImage.style.display = 'none';
+                const rect = this.getBoundingClientRect();
+                const containerRect = this.parentElement.getBoundingClientRect();
+                
+                popupImage.style.top = (rect.top - containerRect.top) + 'px';
+                popupImage.style.left = (rect.left - containerRect.left) + 'px';
+                popupImage.style.width = rect.width + 'px';
+                popupImage.style.height = rect.height + 'px';
+                popupImage.style.display = 'block';
+        
+                console.log(`点击区域：${areaName}`, {
+                    position: {
+                        top: this.style.top,
+                        left: this.style.left
+                    },
+                    size: {
+                        width: this.style.width,
+                        height: this.style.height
+                    },
+                    area1Unlocked: isArea2Or3Clicked,
+                    selectedArea: localStorage.getItem('selectedAreaType'),
+                    areaType: areaName === '区域2' ? '荷花' : (areaName === '区域3' ? '梅花' : '跳转')
+                });
+            });
+        });
+
+        document.getElementById('bg-image').addEventListener('load', function() {
+            console.log('背景图加载完成，容器尺寸:', {
+                width: this.parentElement.clientWidth,
+                height: this.parentElement.clientHeight
+            });
+        });
+    </script>
+</body>
+</html>
